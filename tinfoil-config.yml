@@ -1,18 +1,75 @@
-# Tinfoil Container Configuration
-# For updates: edit this file, commit, run the workflow (e.g., v0.0.2)
-cvm-version: 0.10.8
-cpus: 2
-memory: 8192
-
-containers:
-  - name: "hello-world"
-    image: "ghcr.io/tinfoilsh/tinfoil-containers-hello-world@sha256:c943b1cab16409e2e686ad71deab30364c27421852cdd6b3080df1c7a38331ed"
-    env:
-      - MESSAGE: "Hello from Tinfoil"
-    secrets:
-      - GREETING_TOKEN
-
+cvm-version: 0.11.0
 shim:
-  upstream-port: 8080
+  upstream-container: vllm
+  upstream-port: 8000
   paths:
-    - /*
+  - /v1/chat/completions
+  - /v1/completions
+  - /v1/models
+  - /health
+  - /metrics
+  dummy-attestation: false
+  publish-attestation: false
+  authenticated: false
+  tls-mode: self-signed
+cvm-network:
+  inbound-ports:
+  - 443
+  - 2222
+cpus: 32
+memory: 262144
+gpus: 8
+models:
+- name: qwen3.8-27b
+  repo: Qwen/Qwen3.8-27B@1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0
+  mpk: fa6a675e8e0d4f08477c774551cfd487468981a85ef467485444aa0d6613f6ec_55586127872_66b89eb0-81d1-556a-9693-3dc5ca5a9c45
+containers:
+- name: vllm
+  image: vllm/vllm-openai:qwen38@sha256:d392f621bb3e372ecc09f0b0cb88099afe9fa05d37a0450de45eeb8c12b6787e
+  runtime: nvidia
+  gpus: all
+  ipc: private
+  restart: always
+  env:
+  - VLLM_WORKER_MULTIPROC_METHOD
+  - VLLM_ALLOW_LONG_MAX_MODEL_LEN
+  - VLLM_LOGGING_LEVEL
+  command:
+  - --model=/tinfoil/mpk/mpk-fa6a675e8e0d4f08477c774551cfd487468981a85ef467485444aa0d6613f6ec
+  - --served-model-name=Qwen/Qwen3.8-27B
+  - --tensor-parallel-size=1
+  - --dtype=bfloat16
+  - --kv-cache-dtype=fp8
+  - --max-model-len=1010000
+  - --hf-overrides={"rope_scaling":{"rope_type":"yarn","factor":4.0,"original_max_position_embeddings":262144}}
+  - --enable-chunked-prefill
+  - --max-num-batched-tokens=16384
+  - --gpu-memory-utilization=0.92
+  - --tool-call-parser=qwen3_coder
+  - --reasoning-parser=qwen3
+  - --enable-auto-tool-choice
+  - --host=0.0.0.0
+  - --port=8000
+  healthcheck:
+    test:
+    - CMD
+    - curl
+    - -sf
+    - http://localhost:8000/health
+    interval: 30s
+    timeout: 5s
+    start_period: 30m
+  tmpfs:
+    /tmp: size=512m,mode=1777,exec
+    /root: size=20g,mode=0700,exec
+- name: tinfoil-debug-toolbox
+  image: ghcr.io/tinfoilsh/tinfoil-debug-toolbox@sha256:7c6166c7db950757263ad955a76049630e0e8f9663cee01479b9b4e7a24ce7e6
+  env:
+  - SSH_AUTHORIZED_KEYS
+  volumes:
+  - /run/docker.sock:/var/run/docker.sock
+  - /run/tinfoil/containers.sock:/run/tinfoil/containers.sock
+  read_only: true
+  tmpfs:
+    /run: rw,noexec,nosuid,size=64m
+    /tmp: rw,noexec,nosuid,size=64m
