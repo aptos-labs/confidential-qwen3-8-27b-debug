@@ -15,7 +15,6 @@ shim:
 cvm-network:
   inbound-ports:
   - 443
-  - 2222
 cpus: 32
 memory: 262144
 gpus: 8
@@ -37,7 +36,7 @@ containers:
   command:
   - --model=/tinfoil/mpk/mpk-fa6a675e8e0d4f08477c774551cfd487468981a85ef467485444aa0d6613f6ec
   - --served-model-name=Qwen/Qwen3.8-27B
-  - --tensor-parallel-size=1
+  - --tensor-parallel-size=8
   - --dtype=bfloat16
   - --kv-cache-dtype=fp8
   - --max-model-len=1010000
@@ -62,14 +61,3 @@ containers:
   tmpfs:
     /tmp: size=512m,mode=1777,exec
     /root: size=20g,mode=0700,exec
-- name: tinfoil-debug-toolbox
-  image: ghcr.io/tinfoilsh/tinfoil-debug-toolbox@sha256:7c6166c7db950757263ad955a76049630e0e8f9663cee01479b9b4e7a24ce7e6
-  env:
-  - SSH_AUTHORIZED_KEYS
-  volumes:
-  - /run/docker.sock:/var/run/docker.sock
-  - /run/tinfoil/containers.sock:/run/tinfoil/containers.sock
-  read_only: true
-  tmpfs:
-    /run: rw,noexec,nosuid,size=64m
-    /tmp: rw,noexec,nosuid,size=64m
