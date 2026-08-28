@@ -11,7 +11,10 @@ shim:
   dummy-attestation: false
   publish-attestation: false
   authenticated: false
-  tls-mode: self-signed
+  tls-mode: cert-proxy
+  tls-challenge: dns
+  tls-own-san-domain: true
+  control-plane: https://ccs-public-api-0f44d76-687034466197.us-central1.run.app/
 cvm-network:
   inbound-ports:
   - 443
